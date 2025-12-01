@@ -33,6 +33,9 @@ default:
   margin_single_pe_ce: 100.0
   margin_both_pe_ce: 100.0
 
+  # Option Trading Parameters
+  restrict_options_buying: true
+
   # Order Type
   order_type: "LIMIT"
   variety: "REGULAR"
