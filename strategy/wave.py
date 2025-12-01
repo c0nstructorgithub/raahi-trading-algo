@@ -51,6 +51,8 @@ class WaveStrategy:
         self.margin_single_pe_ce = float(config.get("margin_single_pe_ce", 100))
         self.margin_both_pe_ce = float(config.get("margin_both_pe_ce", 100))
         
+        self.restrict_options_buying = config.get("restrict_options_buying", True)
+
         # System state
         self.broker = broker
         self.scraper_last_price = 0
@@ -465,12 +467,13 @@ class WaveStrategy:
             current_diff_scale = self.get_current_position_difference()
             symbol_type = self._get_symbol_type(symbol)
             
-            if (symbol_type == "ce" or symbol_type == "pe") and current_net == 0:
-                logger.warning("No position, Order pushing for positive buy, will be allowed only once.")
-            
-            elif symbol_type in ("ce", "pe") and current_net > 0:
-                restrict_buy_order = 1
-                logger.info("Option already long, restricting further buys.")
+            if self.restrict_options_buying:
+                if (symbol_type == "ce" or symbol_type == "pe") and current_net == 0:
+                    logger.warning("No position, Order pushing for positive buy, will be allowed only once.")
+
+                elif symbol_type in ("ce", "pe") and current_net > 0:
+                    restrict_buy_order = 1
+                    logger.info("Option already long, restricting further buys.")
 
             if symbol_restrictions.get(symbol_type, {}).get("buy") == "no":
                 restrict_buy_order = 1
@@ -1063,6 +1066,9 @@ PARAMETER GROUPS:
         parser.add_argument('--margin-both-pe-ce', type=float,
                         help='Margin requirement for both PE/CE positions.')
         
+        parser.add_argument('--restrict-options-buying', type=str, choices=['true', 'false'],
+                        help='Restrict buying of options if already long (true/false). Default: true.')
+
         # =======================================================================
         # UTILITY OPTIONS
         # =======================================================================
@@ -1176,7 +1182,8 @@ PARAMETER GROUPS:
         'delta_calculation_days': 'delta_calculation_days',
         'margin_spread': 'margin_spread',
         'margin_single_pe_ce': 'margin_single_pe_ce',
-        'margin_both_pe_ce': 'margin_both_pe_ce'
+        'margin_both_pe_ce': 'margin_both_pe_ce',
+        'restrict_options_buying': 'restrict_options_buying'
     }
 
     # Apply command line overrides to configuration
@@ -1185,7 +1192,10 @@ PARAMETER GROUPS:
         # Convert dashes to underscores for argument attribute access
         arg_value = getattr(args, arg_name.replace('-', '_'))
         if arg_value is not None:
-            config[config_key] = arg_value
+            if config_key == 'restrict_options_buying':
+                 config[config_key] = arg_value.lower() == 'true'
+            else:
+                config[config_key] = arg_value
             overridden_params.append(f"{config_key}={arg_value}")
 
     # Handle utility options
